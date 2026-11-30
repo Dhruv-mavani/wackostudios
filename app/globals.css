@@ -793,3 +793,28 @@ html.film-on:not(.film-landed) #logoWrap :is(.slice[data-row="text"],.wedge-fly)
 .film-skip{right:max(22px,env(safe-area-inset-right,0px) + 14px)}
 .film-sound{left:max(22px,env(safe-area-inset-left,0px) + 14px)}
 html.film-on .cb,html.film-on .nav{visibility:hidden}
+
+/* ---------- Opening screen on phones (portrait, down to 280px): nothing may overlap ---------- */
+@media (max-width:760px) and (orientation:portrait){
+  /* the logo, tagline and cue sit between the nav pill and the bottom row (asterisks, Waz) */
+  .stage .logo-area{box-sizing:border-box;padding-top:calc(env(safe-area-inset-top,0px) + 108px);padding-bottom:64px;gap:clamp(12px,2.4svh,28px)}
+  .logo-wrap{width:max(150px,min(62vw,calc((100svh - 366px) * 1.248)))}
+  .stage .tagline{padding:0 6px}
+  .stage .cue i{height:clamp(22px,4svh,44px)}
+  /* no extra 3D push on the name and the asterisk: it grows them outwards, and Safari can slice the layers through each other */
+  .wedge-fly{transform:none}
+  .slice[data-row="text"]{translate:none}
+  /* floating asterisks: only the corners the logo and text never reach */
+  .stage>.fw{display:none}
+  .stage>.fw[data-sp="90"]{display:block;left:5%!important;top:calc(env(safe-area-inset-top,0px) + 80px)!important;width:20px!important}
+  .stage>.fw[data-sp="180"]{display:block;left:auto!important;right:7%;top:calc(env(safe-area-inset-top,0px) + 82px)!important;width:24px!important}
+  .stage>.fw[data-sp="60"]{display:block;left:7%!important;top:auto!important;bottom:20px;width:30px!important}
+  .stage>.fw[data-sp="110"]{display:block;left:44%!important;top:auto!important;bottom:14px;width:22px!important}
+  html.at-hero .cb:not(.open) .cb-cloud{display:none}
+}
+@media (max-width:760px) and (orientation:portrait) and (max-height:600px){
+  .stage .logo-area{padding-top:calc(env(safe-area-inset-top,0px) + 108px);padding-bottom:56px}
+  .logo-wrap{width:max(140px,min(62vw,calc((100svh - 262px) * 1.248)))}
+  .stage .cue{display:none}
+}
+@media (max-width:760px) and (orientation:portrait) and (max-height:500px){.stage>.fw[data-sp="60"],.stage>.fw[data-sp="110"]{display:none}}

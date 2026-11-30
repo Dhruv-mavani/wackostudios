@@ -86,6 +86,8 @@ export default function ScrollEngine() {
       const pg = doc > 0 ? clamp(sy / doc) : 0;
       railFill.style.transform = `scaleY(${pg})`;
       railWedge.style.top = pg * 100 + "%";
+      // Still on the opening screen: phones keep Waz's speech bubble away so it doesn't cover the logo text.
+      document.documentElement.classList.toggle("at-hero", !!intro && sy < vh * 0.35);
 
       if (!RM) {
         /* intro */
