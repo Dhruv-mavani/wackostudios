@@ -16,30 +16,33 @@ const ICONS = {
 // Totals across the reels that have public figures. Rounded down, so the page never claims more than the sum.
 const COUNTED = REELS.filter((r) => r.views);
 const floorShort = (n: number) => { const unit = n >= 1e6 ? 1e6 : n >= 1e3 ? 1e3 : 1; return `${short(Math.floor(n / unit) * unit)}+`; };
+// Three rows, dealt out in turn so each row has a mix of viral, brand and our own reels.
+// Reels kept out of the rows and the player (text-only quote reels). They stay in REELS on purpose, so the totals above still count them.
+const HIDDEN = new Set(["fh-CqTBzSbg4CS", "fh-Cp8BVJ-BRo0", "fh-CpIRNrdBG2E", "fh-CpvAPtFJ0UD", "fh-CqLTl7zBzNs", "fh-Cq3EqyAh3a5", "fh-Cpc7WYgBjFq", "fh-CpnVQG9Bsc1", "fh-CsbfeuIAtMt"]);
+const SHOWN = REELS.map((_, i) => i).filter((i) => !HIDDEN.has(REELS[i].file));
+const ROWS = [0, 1, 2].map((r) => SHOWN.filter((_, k) => k % 3 === r));
 const TOTALS = STATS.map((k) => ({ k, v: floorShort(COUNTED.reduce((sum, r) => sum + (r[k] ?? 0), 0)) }));
 
 /**
- * "Thumbs stopped": a 3D filmstrip of reel covers. Move across it (or swipe, or use the arrows) to browse; click the card in
- * the middle, or tap any card, to open that reel full screen with sound.
+ * "Thumbs stopped": three rows of reel covers that slide on their own (left to right, right to left, left to right).
+ * Hover pauses a row; click or tap a reel to open it full screen with sound.
  */
 export default function Reels() {
-  const stage = useRef<HTMLDivElement>(null);
-  const deck = useRef<HTMLDivElement>(null);
+  const rows = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const wantSound = useRef(true); // remembers a visitor who switched the sound off
-  const go = useRef<(dir: number) => void>(() => {});
-  const pick = useRef<(i: number) => boolean>(() => false); // brings card i to the middle; true if it already was there
   const [open, setOpen] = useState<number | null>(null);
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
   const [failed, setFailed] = useState(false);
 
   /** Starts a reel in the player. Called straight from the click or tap, which is what lets phones play it with sound. */
-  const show = (i: number) => {
+  const show = (i: number, dir = 1) => {
     const d = dialog.current, v = video.current;
     if (!d || !v) return;
-    const n = (i + REELS.length) % REELS.length;
+    let n = (i + REELS.length) % REELS.length;
+    while (HIDDEN.has(REELS[n].file)) n = (n + dir + REELS.length) % REELS.length; // prev and next skip the hidden ones
     if (!d.open) {
       d.showModal();
       d.ownerDocument.documentElement.style.overflow = "hidden";
@@ -81,87 +84,54 @@ export default function Reels() {
     if (v.paused) v.play().catch(() => {}); else v.pause();
   };
 
-  // The strip: cards fan out in 3D around the middle one. Only animates while on screen.
+  // The three rows slide on their own (row 2 the other way) and can be dragged with the mouse or a finger. Only runs on screen.
   useEffect(() => {
-    const st = stage.current, dk = deck.current;
-    if (!st || !dk) return;
-    const cards = Array.from(dk.children) as HTMLElement[];
-    const n = cards.length;
+    const host = rows.current;
+    if (!host) return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const S = { phase: 0, target: 0, base: 0, px: 0, py: 0, hover: false, drag: false, moved: 0, last: performance.now() };
-    let raf = 0, visible = false, prev = performance.now(), dragX = 0, dragBase = 0, w = innerWidth;
-    const hs = () => Math.min(150, Math.max(80, w * 0.1));
-    const wrap = (i: number, p: number) => { let d = i - p; while (d > n / 2) d -= n; while (d < -n / 2) d += n; return d; };
-    const nearest = () => ((Math.round(S.phase) % n) + n) % n;
-    const poke = () => { S.last = performance.now(); };
-    const kick = () => { if (visible && !raf) { prev = performance.now(); raf = requestAnimationFrame(draw); } };
-    function draw(time: number) {
+    const R = Array.from(host.querySelectorAll<HTMLElement>(".rl-row")).map((el, r) => ({
+      el, track: el.firstElementChild as HTMLElement, dir: r === 1 ? -1 : 1, x: 0, half: 1, hover: false, drag: false, startX: 0, startPos: 0, moved: 0,
+    }));
+    let raf = 0, visible = false, prev = performance.now();
+    const place = (o: (typeof R)[number]) => {
+      if (o.half > 1) { o.x = ((o.x % o.half) + o.half) % o.half - o.half; } // keep it between -half and 0 so the loop never shows a seam
+      o.track.style.transform = `translate3d(${o.x.toFixed(1)}px,0,0)`;
+    };
+    const measure = () => R.forEach((o) => { o.half = o.track.scrollWidth / 2; if (o.x === 0) o.x = -o.half / 2; place(o); });
+    const tick = (t: number) => {
       raf = 0;
-      const dt = Math.min(32, time - prev); prev = time;
-      const ease = calm ? 1 : 1 - Math.pow(0.001, dt / 1000);
-      S.phase += (S.target - S.phase) * ease;
-      const step = hs();
-      cards.forEach((c, i) => {
-        const d = wrap(i, S.phase), a = Math.abs(d);
-        if (a > 6) { if (c.dataset.far !== "1") c.dataset.far = "1"; return; }
-        c.dataset.far = "0";
-        const f = Math.exp(-a * a * 1.28), side = Math.max(0, 1 - a / 6), dir = Math.sign(d);
-        const x = d * step, y = a * 6 + S.py * f * 10, z = f * 160 - a * 150, sc = 0.52 + side * 0.16 + f * 0.5;
-        const ry = -dir * (a > 0.2 ? 14 + Math.min(a, 3) * 5 : 0) + S.px * f * 3, rx = -S.py * f * 3;
-        c.style.setProperty("--focus", f.toFixed(3));
-        c.style.zIndex = String(Math.round(1000 - a * 100));
-        c.style.opacity = String(Math.max(0.12, side * 0.8 + f * 0.2));
-        c.style.transform = `translate(-50%,-50%) translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${z.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
-      });
-      if (visible && Math.abs(S.target - S.phase) > 0.0006) raf = requestAnimationFrame(draw);
-    }
-    const to = (t: number) => { S.base = t; S.target = t; S.hover = false; poke(); kick(); };
-    go.current = (dir) => to(Math.round(S.base) + dir);
-    pick.current = (i) => {
-      let d = i - nearest();
-      if (d > n / 2) d -= n; if (d < -n / 2) d += n;
-      if (d === 0 && Math.abs(S.target - S.phase) < 0.3) return true;
-      to(Math.round(S.phase) + d);
-      return false;
+      const dt = Math.min(48, t - prev); prev = t;
+      R.forEach((o) => { if (!calm && !o.hover && !o.drag) { o.x += o.dir * dt * 0.045; place(o); } });
+      if (visible) raf = requestAnimationFrame(tick);
     };
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) kick(); else if (raf) { cancelAnimationFrame(raf); raf = 0; } }, { rootMargin: "80px" });
-    io.observe(st);
-    const ro = new ResizeObserver(() => { w = innerWidth; kick(); });
-    ro.observe(st);
-    const move = (e: PointerEvent) => {
-      const r = st.getBoundingClientRect();
-      const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
-      const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
-      if (e.pointerType === "mouse") {
-        S.px = nx; S.py = ny; S.hover = true; S.target = S.base + nx * 3.4; poke();
-        st.style.setProperty("--px", `${(nx + 1) * 50}%`);
-      } else if (S.drag) {
-        S.moved = Math.max(S.moved, Math.abs(e.clientX - dragX));
-        S.target = dragBase - (e.clientX - dragX) / hs(); S.base = S.target; poke();
-      }
-      kick();
-    };
-    const down = (e: PointerEvent) => { if (e.pointerType === "mouse") return; S.drag = true; S.moved = 0; dragX = e.clientX; dragBase = S.phase; };
-    const up = () => { if (!S.drag) return; S.drag = false; S.base = Math.round(S.target); S.target = S.base; kick(); };
-    const leave = (e: PointerEvent) => { if (e.pointerType !== "mouse") return; S.hover = false; S.px = 0; S.py = 0; S.target = S.base; st.style.setProperty("--px", "50%"); kick(); };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") { e.preventDefault(); go.current(1); }
-      else if (e.key === "ArrowLeft") { e.preventDefault(); go.current(-1); }
-    };
-    st.addEventListener("pointermove", move); st.addEventListener("pointerdown", down);
-    addEventListener("pointerup", up); addEventListener("pointercancel", up);
-    st.addEventListener("pointerleave", leave); st.addEventListener("keydown", key);
-    S.phase = S.target = S.base = 0;
-    draw(performance.now());
-    return () => {
-      cancelAnimationFrame(raf); io.disconnect(); ro.disconnect();
-      st.removeEventListener("pointermove", move); st.removeEventListener("pointerdown", down);
-      removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
-      st.removeEventListener("pointerleave", leave); st.removeEventListener("keydown", key);
-      document.documentElement.style.overflow = "";
-    };
+    const start = () => { if (visible && !raf) { prev = performance.now(); raf = requestAnimationFrame(tick); } };
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); else if (raf) { cancelAnimationFrame(raf); raf = 0; } }, { rootMargin: "100px" });
+    io.observe(host);
+    const ro = new ResizeObserver(measure);
+    ro.observe(host);
+    const off: (() => void)[] = [];
+    R.forEach((o) => {
+      const { el } = o;
+      const down = (e: PointerEvent) => { if (e.pointerType === "mouse" && e.button !== 0) return; o.drag = true; o.moved = 0; o.startX = e.clientX; o.startPos = o.x; };
+      const move = (e: PointerEvent) => { if (!o.drag) return; o.moved = Math.max(o.moved, Math.abs(e.clientX - o.startX)); if (o.moved > 5) { el.classList.add("dragging"); o.x = o.startPos + (e.clientX - o.startX); place(o); } };
+      const up = () => { if (!o.drag) return; o.drag = false; el.classList.remove("dragging"); };
+      const enter = (e: PointerEvent) => { if (e.pointerType === "mouse") o.hover = true; };
+      const leave = (e: PointerEvent) => { if (e.pointerType === "mouse") { o.hover = false; start(); } };
+      const click = (e: MouseEvent) => { if (o.moved > 5) { e.stopPropagation(); e.preventDefault(); o.moved = 0; } };
+      // a sideways trackpad swipe or shift + wheel scrolls the row; plain up/down wheel still scrolls the page
+      const wheel = (e: WheelEvent) => {
+        const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+        if (!dx) return;
+        e.preventDefault(); o.x -= dx; place(o);
+      };
+      el.addEventListener("wheel", wheel, { passive: false });
+      el.addEventListener("pointerdown", down); addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+      el.addEventListener("pointerenter", enter); el.addEventListener("pointerleave", leave); el.addEventListener("click", click, true);
+      off.push(() => { el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); el.removeEventListener("pointerenter", enter); el.removeEventListener("pointerleave", leave); el.removeEventListener("click", click, true); });
+    });
+    measure();
+    return () => { cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); off.forEach((f) => f()); };
   }, []);
-
 
   return (
     <section className="reels" id="reels" aria-label="Our reels">
@@ -174,39 +144,39 @@ export default function Reels() {
         <p className="reel-asof rv">Public Instagram figures for {COUNTED.length} of these reels, {STATS_AS_OF}.</p>
       </div>
 
-      <div className="rl-stage" ref={stage} role="region" aria-roledescription="carousel" aria-label="Reels. Use the left and right arrow keys to browse, Enter to play.">
-        <div className="rl-deck" ref={deck}>
-          {REELS.map((r, i) => (
-            <button
-              type="button"
-              className="rl-card"
-              key={r.file}
-              style={{ backgroundImage: `url(${poster(i)})` }}
-              onClick={() => { if (pick.current(i)) show(i); }}
-              onFocus={() => pick.current(i)}
-              aria-label={`Play reel ${i + 1} of ${REELS.length}${r.brand ? `, ${r.brand}` : ""}${r.views ? `, ${short(r.views)} views` : ""}`}
-            >
-              <span className="rl-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" /></svg></span>
-              {(r.brand || r.views) && (
-                <span className="rl-meta">
-                  {r.brand && <b>{r.brand}</b>}
-                  {r.views && <span>{short(r.views)} views</span>}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="rl-btn rl-prev" onClick={() => go.current(-1)} aria-label="Previous reel">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-        </button>
-        <button type="button" className="rl-btn rl-next" onClick={() => go.current(1)} aria-label="Next reel">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-        </button>
+      <div className="rl-rows" ref={rows}>
+        {ROWS.map((row, r) => (
+          <div className="rl-row" key={r}>
+            <div className="rl-track">
+              {[0, 1].map((copy) => row.map((i) => {
+                const rr = REELS[i];
+                return (
+                  <button
+                    type="button"
+                    className="rl-card"
+                    key={`${copy}-${rr.file}`}
+                    onClick={() => show(i)}
+                    aria-hidden={copy === 1 || undefined}
+                    tabIndex={copy === 1 ? -1 : 0}
+                    aria-label={`Play reel ${i + 1} of ${REELS.length}${rr.brand ? `, ${rr.brand}` : ""}${rr.views ? `, ${short(rr.views)} views` : ""}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={poster(i)} alt="" loading="lazy" decoding="async" draggable={false} />
+                    <span className="rl-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" /></svg></span>
+                    {(rr.brand || rr.views) && (
+                      <span className="rl-meta">
+                        {rr.brand && <b>{rr.brand}</b>}
+                        {rr.views && <span>{short(rr.views)} views</span>}
+                      </span>
+                    )}
+                  </button>
+                );
+              }))}
+            </div>
+          </div>
+        ))}
       </div>
-      <p className="orb-hint" aria-hidden="true">
-        <span className="on-mouse">Move across to browse · click the middle reel to play it</span>
-        <span className="on-touch">Swipe to browse · tap a reel to play it</span>
-      </p>
+      <p className="orb-hint" aria-hidden="true">Drag any row · hover to pause · click a reel to play it</p>
       <noscript>
         <p className="in reel-ns">Turn on JavaScript to watch the reels, or open them directly: {REELS.map((r, i) => <a key={r.file} href={`/reels/${r.file}.mp4`}>Reel {i + 1}{i < REELS.length - 1 ? ", " : ""}</a>)}.</p>
       </noscript>
@@ -219,15 +189,15 @@ export default function Reels() {
         onClick={(e) => { if (e.target === e.currentTarget) close(); }}
         onKeyDown={(e) => {
           if (open === null) return;
-          if (e.key === "ArrowRight") show(open + 1);
-          if (e.key === "ArrowLeft") show(open - 1);
+          if (e.key === "ArrowRight") show(open + 1, 1);
+          if (e.key === "ArrowLeft") show(open - 1, -1);
         }}
         style={open === null ? undefined : ({ "--poster": `url(${poster(open)})` } as React.CSSProperties)}
       >
         <button type="button" className="th-btn th-close" onClick={close} aria-label="Close reel" autoFocus>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
-        <button type="button" className="th-btn th-prev" onClick={() => open !== null && show(open - 1)} aria-label="Previous reel">
+        <button type="button" className="th-btn th-prev" onClick={() => open !== null && show(open - 1, -1)} aria-label="Previous reel">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
         <div className="th-col">
@@ -268,7 +238,7 @@ export default function Reels() {
           )}
         </div>
         </div>
-        <button type="button" className="th-btn th-next" onClick={() => open !== null && show(open + 1)} aria-label="Next reel">
+        <button type="button" className="th-btn th-next" onClick={() => open !== null && show(open + 1, 1)} aria-label="Next reel">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
         </button>
       </dialog>
