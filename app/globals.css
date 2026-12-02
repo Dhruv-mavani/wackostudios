@@ -459,19 +459,33 @@ html.is-loading:has(#intro) .rail{opacity:0}
 .proof{position:relative;background:var(--white);color:var(--navy);padding:clamp(90px,12vw,160px) 0 clamp(90px,11vw,140px)}
 .proof h2{max-width:14ch}
 .proof .eyebrow{color:#B04A22}
-.proof-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px;margin-top:clamp(36px,5vw,64px)}
-.proof-card{position:relative;margin:0;background:var(--grey);border-radius:28px;padding:30px 28px 26px;display:flex;flex-direction:column;gap:18px;transition:transform .3s,box-shadow .3s,background .3s}
-.proof-card::before{content:"\201C";position:absolute;right:22px;top:6px;font-family:var(--f-display);font-weight:800;font-size:96px;line-height:1;color:var(--orange);opacity:.9;pointer-events:none}
-.proof-card:hover{transform:translateY(-6px);box-shadow:0 24px 50px rgba(17,52,98,.12)}
 .proof-tag{align-self:flex-start;border:1px solid rgba(17,52,98,.35);border-radius:999px;padding:3px 10px;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 .stars{display:inline-flex;gap:3px}
-.stars svg{width:20px;height:20px;fill:rgba(17,52,98,.16)}
+.stars svg{width:18px;height:18px;fill:rgba(17,52,98,.16)}
 .stars svg.on{fill:var(--orange)}
-.proof-card blockquote{margin:0;font-size:clamp(16px,1.35vw,18px);line-height:1.6;font-weight:500;flex:1}
-.proof-card figcaption{display:flex;align-items:center;gap:14px}
-.proof-av{flex:none;width:46px;height:46px;border-radius:50%;background:var(--navy);color:var(--orange-lt);display:grid;place-items:center;font-family:var(--f-display);font-weight:800;font-size:15px}
-.proof-card figcaption b{display:block;font-family:var(--f-display);font-weight:700;font-size:16px;line-height:1.2}
-.proof-card figcaption small{display:block;font-size:13px;color:var(--ink-dim);margin-top:2px}
+/* 3D filmstrip of reviews (components/Testimonials.tsx). The cards are positioned by script; this is only their look. */
+.rstrip{--px:50%;position:relative;height:clamp(430px,48vw,560px);margin:clamp(30px,4vw,56px) max(var(--gut-r),2vw) 0 max(var(--gut-l),2vw);border-radius:28px;overflow:hidden;isolation:isolate;perspective:1450px;touch-action:pan-y;cursor:ew-resize;color:var(--navy);
+  background:radial-gradient(circle at var(--px) 48%,rgba(231,114,73,.2),transparent 36%),linear-gradient(90deg,rgba(17,52,98,.06) 1px,transparent 1px) 50% 0/25% 100%,repeating-linear-gradient(0deg,transparent 0,transparent 109px,rgba(17,52,98,.08) 110px,transparent 111px),var(--grey)}
+.rstrip::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(90deg,rgba(17,52,98,.1),transparent 14%,transparent 86%,rgba(17,52,98,.1))}
+.rstrip:focus-within{outline:2px solid var(--orange);outline-offset:3px}
+.rstrip-deck{position:absolute;inset:0;z-index:2;transform-style:preserve-3d}
+.rstrip-card{--focus:0;position:absolute;top:50%;left:50%;width:clamp(210px,19vw,270px);aspect-ratio:.74;margin:0;padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:18px;background:var(--white);border:1px solid rgba(17,52,98,.14);outline:none;cursor:pointer;will-change:transform,opacity;transform-style:preserve-3d;
+  box-shadow:0 calc(10px + var(--focus)*24px) calc(18px + var(--focus)*36px) rgba(17,52,98,calc(.14 + var(--focus)*.2))}
+.rstrip-card:focus-visible{box-shadow:0 0 0 4px rgba(231,114,73,.55),0 26px 50px rgba(17,52,98,.3)}
+.rstrip-card::before{content:"\201C";position:absolute;right:16px;top:2px;font-family:var(--f-display);font-weight:800;font-size:84px;line-height:1;color:var(--orange);pointer-events:none}
+.rstrip-body{flex:1;min-height:0;padding:20px 18px 12px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.rstrip-card blockquote{margin:0;font-size:clamp(12px,1.05vw,14px);line-height:1.55;font-weight:500;overflow:hidden}
+.rstrip-foot{flex:none;display:flex;align-items:center;gap:11px;padding:13px 16px;background:var(--navy);color:var(--white)}
+.rstrip-av{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--orange);color:var(--orange-lt);display:grid;place-items:center;font-family:var(--f-display);font-weight:800;font-size:12px}
+.rstrip-meta{min-width:0}
+.rstrip-meta b{display:block;font-family:var(--f-display);font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rstrip-meta small{display:block;margin-top:2px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--orange-lt);line-height:1.35}
+.rstrip-btn{position:absolute;z-index:6;bottom:16px;width:46px;height:46px;border-radius:50%;border:0;background:var(--navy);color:var(--white);display:grid;place-items:center;cursor:pointer;transition:background .2s,transform .2s}
+.rstrip-btn:hover{background:var(--orange);color:var(--on-orange);transform:scale(1.06)}
+.rstrip-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.rstrip-prev{left:16px}.rstrip-next{right:16px}
+@media(max-width:650px){.rstrip{height:540px}.rstrip-card{width:clamp(180px,56vw,230px)}}
+@media(prefers-reduced-motion:reduce){.rstrip-card{will-change:auto}}
 
 /* ---------- GRADIENT GLASS BACKGROUND (intro stage) ---------- */
 /* Soft colour blobs drift at the back; the glass logo and arrows blur and refract them. The dot grid canvas is drawn on
@@ -502,35 +516,30 @@ html.is-loading:has(#intro) .rail{opacity:0}
 .reel-totals dd{margin:0;font-size:clamp(28px,4.4vw,52px);font-weight:800;line-height:1.05;color:var(--orange);font-variant-numeric:tabular-nums}
 .reel-totals dt{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.7)}
 .reel-asof{margin:10px 0 0;font-size:12px;color:rgba(255,255,255,.55)}
-/* The orb of reels (lib/reelOrb.ts). pan-y: on phones an up or down swipe scrolls the page; a swipe that starts sideways grabs the orb,
-   and from then on the finger can roll it any way. */
-.orb-stage{position:relative;isolation:isolate;height:clamp(440px,82svh,820px);margin-top:clamp(10px,2vw,24px)}
-/* Behind the orb: a warm glow that breathes, and (on a mouse) a spotlight that follows the pointer and lights up a field of dots. */
-.orb-stage::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 46% 52% at 50% 50%,rgba(231,114,73,.2),rgba(231,114,73,.06) 55%,transparent 75%);animation:orb-breathe 7s ease-in-out infinite}
-.orb-stage::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:calc(var(--lit,0) * .95);transition:opacity .5s;
-  background:radial-gradient(circle 300px at var(--mx,50%) var(--my,50%),rgba(231,114,73,.2),transparent 70%),radial-gradient(rgba(255,255,255,.55) 1.2px,transparent 1.7px) 0 0/30px 30px;
-  -webkit-mask-image:radial-gradient(circle 250px at var(--mx,50%) var(--my,50%),#000 0%,transparent 100%);mask-image:radial-gradient(circle 250px at var(--mx,50%) var(--my,50%),#000 0%,transparent 100%)}
-@media(hover:none){.orb-stage::after{opacity:.35;background:radial-gradient(rgba(255,255,255,.5) 1.1px,transparent 1.6px) 0 0/28px 28px;-webkit-mask-image:radial-gradient(ellipse 60% 55% at 50% 50%,#000,transparent);mask-image:radial-gradient(ellipse 60% 55% at 50% 50%,#000,transparent)}}
-@keyframes orb-breathe{0%,100%{opacity:.75}50%{opacity:1}}
-@media(prefers-reduced-motion:reduce){.orb-stage::before{animation:none}}
-@media (max-width:760px){.orb-stage{height:min(106vw,70svh)}}
-.orb-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y;opacity:0;transition:opacity .8s}
-.orb-live .orb-canvas{opacity:1}
-.orb-canvas.over{cursor:pointer}
-.orb-canvas.dragging{cursor:grabbing}
-.orb-ring{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;opacity:0;--p:0deg}
-.orb-ring span{position:absolute;left:14px;top:14px;width:30px;height:30px;border-radius:50%;background:conic-gradient(var(--orange) var(--p),rgba(255,255,255,.28) 0);-webkit-mask:radial-gradient(circle,transparent 9px,#000 10px);mask:radial-gradient(circle,transparent 9px,#000 10px)}
+/* Reels filmstrip (components/Reels.tsx): same 3D fan as the reviews strip, on navy, with reel covers as the cards. */
+.rl-stage{--px:50%;position:relative;height:clamp(500px,56vw,680px);margin-top:clamp(10px,2vw,24px);isolation:isolate;perspective:1500px;touch-action:pan-y;cursor:ew-resize;overflow:hidden;
+  background:radial-gradient(ellipse 46% 52% at var(--px) 50%,rgba(231,114,73,.22),rgba(231,114,73,.06) 55%,transparent 75%),radial-gradient(rgba(255,255,255,.16) 1.2px,transparent 1.7px) 0 0/30px 30px}
+.rl-stage:focus-within{outline:2px solid var(--orange);outline-offset:-2px}
+.rl-deck{position:absolute;inset:0;transform-style:preserve-3d}
+.rl-card{--focus:0;position:absolute;top:50%;left:50%;width:clamp(150px,15vw,210px);aspect-ratio:9/16;padding:0;border:1px solid rgba(255,255,255,.2);border-radius:20px;overflow:hidden;background:#0A2650 center/cover no-repeat;color:#fff;cursor:pointer;outline:none;transform-style:preserve-3d;will-change:transform,opacity;
+  box-shadow:0 calc(10px + var(--focus)*26px) calc(20px + var(--focus)*40px) rgba(0,0,0,calc(.3 + var(--focus)*.25))}
+.rl-card[data-far="1"]{visibility:hidden}
+.rl-card:focus-visible{box-shadow:0 0 0 4px rgba(231,114,73,.7),0 26px 50px rgba(0,0,0,.5)}
+.rl-card::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(5,20,45,.85));pointer-events:none}
+.rl-meta{position:absolute;z-index:1;left:12px;right:12px;bottom:12px;display:flex;flex-direction:column;gap:3px;text-align:left}
+.rl-meta b{font-family:var(--f-display);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--orange-lt);line-height:1.2}
+.rl-meta span{font-size:12px;font-weight:600}
+.rl-play{position:absolute;z-index:1;top:50%;left:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(231,114,73,.92);display:grid;place-items:center;opacity:calc(var(--focus)*var(--focus));pointer-events:none}
+.rl-play svg{width:24px;height:24px;fill:var(--on-orange);margin-left:3px}
+.rl-btn{position:absolute;z-index:6;bottom:12px;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(10,38,80,.8);color:#fff;display:grid;place-items:center;cursor:pointer;transition:background .2s,color .2s}
+.rl-btn:hover{background:var(--orange);color:var(--on-orange)}
+.rl-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.rl-prev{left:16px}.rl-next{right:16px}
+@media(max-width:650px){.rl-stage{height:min(130vw,600px)}.rl-card{width:clamp(130px,40vw,170px)}}
+@media(prefers-reduced-motion:reduce){.rl-card{will-change:auto}}
 .orb-hint{width:fit-content;max-width:calc(100% - 32px);margin:14px auto 0;padding:9px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);font-size:13px;text-align:center;color:rgba(255,255,255,.72)}
 .orb-hint .on-touch{display:none}
 @media(hover:none){.orb-hint .on-touch{display:inline}.orb-hint .on-mouse{display:none}}
-/* While the orb is up, the buttons wait off screen and appear only when reached with the keyboard. */
-.orb-list{list-style:none;margin:0 auto;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.reels:not(.orb-flat) .orb-list li:not(:focus-within){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.reels:not(.orb-flat) .orb-list button{margin-top:14px;padding:10px 18px;border-radius:999px;border:1.5px solid var(--orange);background:transparent;color:var(--white);cursor:pointer}
-.orb-flat .orb-stage,.orb-flat .orb-hint{display:none}
-.orb-flat .orb-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,42vw),1fr));gap:16px;padding-top:clamp(32px,5vw,56px);padding-left:var(--gut-l);padding-right:var(--gut-r)}
-.orb-flat .orb-list button{display:block;width:100%;aspect-ratio:9/16;border-radius:22px;border:1.5px solid rgba(255,255,255,.16);background:var(--navy-2) center/cover;cursor:pointer}
-.orb-flat .orb-list button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* The full-screen reel player. */
 .theatre{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#08101f;color:var(--white);overflow:hidden}
 .theatre[open]{display:grid;place-items:center;animation:th-in .35s cubic-bezier(.2,.8,.2,1)}
