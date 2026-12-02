@@ -25,6 +25,7 @@ const HOVER_POP = 1.12; // lift and scale share one factor, so a card never reac
 const DWELL = 0.75; // seconds the pointer must rest on a card before it opens
 const STILL = 18; // pixels the pointer may wander and still count as resting
 const AUTO = (Math.PI * 2) / 26; // one turn every 26 seconds
+const SHIFT = 0.4; // how far the sparks slide (screen units) per radian the orb turns; the nearest ones move this much
 
 type Card = { lat: number; lon: number; rad: number; w: number; h: number; roll: number; tile: number; v: number; outline: number[][]; n: number[]; r: number[]; u: number[] };
 
@@ -49,13 +50,36 @@ function cardOutline(w: number, h: number, rad: number) {
   return pts;
 }
 
-/** Cards sit one per cell on rings of latitude, each sized to fit inside its cell. */
-function buildCards(count: number, perRing: number, latLimit: number): Card[] {
+/**
+ * One layout of cards: rings of latitude, every card the same size, fewer cards on the rings nearer the poles (a ring
+ * there is shorter, and a card is as wide at its pole end as anywhere), and one card on each pole. Neighbours never overlap.
+ */
+function plan(Ha: number) { // Ha: a card's height as an angle round the sphere
+  const h = 2 * Math.tan(Ha / 2);
+  const room = Math.PI / 2 - Math.atan(0.5 * Math.hypot(1, ASPECT) * h * 1.04) - Ha / 2; // how far the outermost ring's middle may sit from the equator
+  const m = Math.max(0, Math.round(room / (Ha * (1 + GAP)))); // rings each side of the equator
+  const P = m ? room / m : 0;
+  const Hn = m ? Math.min(Ha, P / (1 + GAP)) : Ha;
+  const hn = 2 * Math.tan(Hn / 2), wn = hn * ASPECT;
+  const rows: { lat: number; n: number }[] = [];
+  for (let k = -m; k <= m; k++) {
+    const lat = k * P, edge = Math.abs(lat) + Hn / 2; // the pole end of the card is the tightest place
+    rows.push({ lat, n: Math.max(1, Math.floor((2 * Math.PI * Math.cos(edge)) / (wn * (1 + GAP)))) });
+  }
+  const r = Math.PI / 2 - (m * P + Hn / 2); // the free circle round each pole
+  const hp = Math.min(hn, (Math.tan(r) / (0.5 * Math.hypot(1, ASPECT))) * 0.96);
+  const pole = r > 0 && hp >= hn * 0.55;
+  return { rows, wn, hn, hp, pole, count: rows.reduce((t, x) => t + x.n, 0) + (pole ? 2 : 0) };
+}
+
+/** The biggest-count layout that has no more cards than `target`, so no reel has to appear twice. */
+function buildCards(count: number, target: number): Card[] {
   const r = mulberry32(424242), out: Card[] = [];
-  const lim = (latLimit * Math.PI) / 180;
-  const cellEq = (2 * Math.PI) / perRing;
-  const rings = Math.max(1, Math.round((lim * 2) / (cellEq / ASPECT)));
-  const pitch = (lim * 2) / rings;
+  let best = plan(0.9);
+  for (let Ha = 0.2; Ha <= 0.9; Ha += 0.004) {
+    const p = plan(Ha);
+    if (p.count <= target && (p.count > best.count || best.count > target || (p.count === best.count && p.hn > best.hn))) best = p;
+  }
   const add = (lat: number, lon: number, w: number, roll: number, rad: number) => {
     const c: Card = { lat, lon, rad, w, h: w / ASPECT, roll, tile: 0, v: 0, outline: cardOutline(w, w / ASPECT, w * 0.09), n: [], r: [], u: [] };
     const sl = Math.sin(lat), cs = Math.cos(lon), sn = Math.sin(lon), c0 = Math.cos(lat);
@@ -67,25 +91,11 @@ function buildCards(count: number, perRing: number, latLimit: number): Card[] {
     c.u = [up[0] * cr - g[0] * sr, up[1] * cr - g[1] * sr, up[2] * cr - g[2] * sr];
     out.push(c);
   };
-  for (let j = 0; j <= rings; j++) {
-    const lat = -lim + j * pitch;
-    const cl = Math.max(0.05, Math.cos(lat));
-    const n = Math.max(1, Math.round(perRing * cl));
-    const cellW = (2 * Math.PI * cl) / n;
+  for (const row of best.rows) {
     const off = r() * Math.PI * 2;
-    for (let i = 0; i < n; i++) {
-      const roll = (r() - 0.5) * 0.07;
-      const ca = Math.cos(roll), sa = Math.abs(Math.sin(roll));
-      const w = Math.min((cellW * (1 - GAP)) / (ca + sa / ASPECT), (pitch * (1 - GAP)) / (ca / ASPECT + sa)) * (0.91 + r() * 0.05);
-      add(lat, off + (i / n) * Math.PI * 2, w, roll, 1 + r() * 0.02);
-    }
+    for (let i = 0; i < row.n; i++) add(row.lat, off + (i / row.n) * Math.PI * 2, best.wn * (0.95 + r() * 0.05), (r() - 0.5) * 0.05, 1 + r() * 0.02);
   }
-  // One more card on the top and on the bottom, so there is no hole when the orb is rolled over. Each is sized to fit
-  // inside the circle the outer ring leaves free.
-  const edge = Math.max(...out.map((c) => Math.abs(c.lat) + Math.atan(c.h / 2)));
-  const height = ((Math.PI / 2 - edge) * 0.97) / (0.5 * Math.hypot(1, ASPECT));
-  add(Math.PI / 2, 0, height * ASPECT, 0, 1.01);
-  add(-Math.PI / 2, 0, height * ASPECT, 0, 1.01);
+  if (best.pole) { add(Math.PI / 2, 0, best.hp * ASPECT, 0, 1.01); add(-Math.PI / 2, 0, best.hp * ASPECT, 0, 1.01); }
 
   // Hand out the reels in list order, starting at the front of the middle row. With at least as many reels as cards,
   // none appears twice (extra ones are reached with the player's arrows). With fewer, copies sit as far apart as possible.
@@ -168,7 +178,7 @@ export async function createReelOrb(canvas: HTMLCanvasElement, { posters, onOpen
   renderer.outputEncoding = T.sRGBEncoding;
   renderer.setClearColor(0x000000, 0);
 
-  const cards = narrow ? buildCards(posters.length, 13, 49) : buildCards(posters.length, 18, 64); // both have a row on the middle line
+  const cards = buildCards(posters.length, Math.min(posters.length, narrow ? 33 : 66));
   // Only the covers that are on the orb get downloaded (a phone's orb has fewer cards than a computer's).
   const atlas = await buildAtlas(posters.slice(0, cards.length), Math.min(lite ? 2048 : 4096, renderer.capabilities.maxTextureSize));
   const texture = new T.CanvasTexture(atlas.canvas);
@@ -208,6 +218,54 @@ export async function createReelOrb(canvas: HTMLCanvasElement, { posters, onOpen
   scene.add(mesh);
   const camera = new T.PerspectiveCamera(19, 1, 0.1, 60);
 
+  /* ---------- the sparks behind the orb: drifting dots and asterisks that follow the spin and shy away from the pointer ---------- */
+  // They are drawn straight onto the screen (no 3D), in one draw call, behind everything the orb covers.
+  const SPARKS = narrow ? 240 : lite ? 420 : 760;
+  const sp = new Float32Array(SPARKS * 3), seeds = new Float32Array(SPARKS), rnd = mulberry32(7771);
+  for (let i = 0; i < SPARKS; i++) { sp[i * 3] = rnd() * 2 - 1; sp[i * 3 + 1] = rnd() * 2 - 1; sp[i * 3 + 2] = 0.2 + rnd() * 0.8; seeds[i] = rnd(); } // z: how near (0.2 far to 1 near)
+  const sparkGeo = new T.BufferGeometry();
+  sparkGeo.setAttribute("position", new T.BufferAttribute(sp, 3));
+  sparkGeo.setAttribute("seed", new T.BufferAttribute(seeds, 1));
+  const sparkMat = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uAspect: { value: 1 }, uPx: { value: 1 }, uHot: { value: 0 }, uMouseOn: { value: 0 }, uShift: { value: new T.Vector2() }, uMouse: { value: new T.Vector2() } },
+    vertexShader: `
+      attribute float seed;
+      uniform float uTime, uAspect, uPx, uHot, uMouseOn; uniform vec2 uShift, uMouse;
+      varying float vA, vKind, vTone;
+      void main() {
+        float depth = position.z;
+        vec2 p = position.xy + uShift * depth;
+        p.x += sin(uTime * 0.15 + seed * 40.0) * 0.015 * depth;
+        p.y += cos(uTime * 0.12 + seed * 31.0) * 0.02 * depth;
+        p = fract(p * 0.5 + 0.5) * 2.0 - 1.0;
+        vec2 d = (p - uMouse) * vec2(uAspect, 1.0);
+        float k = uMouseOn * pow(max(0.0, 1.0 - length(d) / 0.45), 2.0); // how close the pointer is, 0 to 1
+        p += normalize(d + 1e-5) / vec2(uAspect, 1.0) * k * 0.16 * depth;
+        gl_Position = vec4(p, 0.9995, 1.0); // far back: the orb always covers them
+        vKind = step(0.86, fract(seed * 7.31));
+        vTone = fract(seed * 13.7);
+        float twinkle = 0.65 + 0.35 * sin(uTime * (0.8 + seed * 1.6) + seed * 60.0);
+        vA = (0.25 + 0.6 * depth) * twinkle * (1.0 + 0.5 * uHot + 0.9 * k);
+        gl_PointSize = (1.3 + 3.2 * depth * fract(seed * 5.1 + 0.3) + vKind * 5.0 * depth + 6.0 * k * depth) * uPx;
+      }`,
+    fragmentShader: `
+      varying float vA, vKind, vTone;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5; float r = length(c) * 2.0, shape;
+        if (vKind > 0.5) { // the asterisk
+          float f = mix(0.18, 1.0, pow(abs(cos(atan(c.y, c.x) * 3.0)), 5.0));
+          shape = 1.0 - smoothstep(f - 0.18, f, r);
+        } else shape = 1.0 - smoothstep(0.2, 1.0, r);
+        vec3 col = mix(vec3(0.75, 0.84, 1.0), vec3(0.906, 0.447, 0.286), clamp(step(0.55, vTone) + vKind, 0.0, 1.0));
+        gl_FragColor = vec4(col, shape * vA);
+      }`,
+  });
+  const sparks = new T.Points(sparkGeo, sparkMat);
+  sparks.frustumCulled = false;
+  scene.add(sparks);
+  const mouseNow = new T.Vector2(); // smoothed pointer position, in screen units (-1 to 1)
+
   let fitW = 0, fitH = 0;
   const fit = () => {
     const el = canvas.parentElement;
@@ -223,6 +281,7 @@ export async function createReelOrb(canvas: HTMLCanvasElement, { posters, onOpen
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 2));
     renderer.setSize(w, h, false);
+    sparkMat.uniforms.uAspect.value = w / h; sparkMat.uniforms.uPx.value = renderer.getPixelRatio();
     renderer.render(scene, camera); // resizing clears the canvas, so draw again straight away
   };
 
@@ -244,6 +303,7 @@ export async function createReelOrb(canvas: HTMLCanvasElement, { posters, onOpen
   const spin = (axis: T.Vector3, angle: number) => mesh.quaternion.premultiply(step.setFromAxisAngle(axis, angle)).normalize();
   let last: { x: number; y: number } | null = null;
   let hover: { x: number; y: number } | null = null; // mouse only: touch screens have no hover
+  let ptr: { x: number; y: number } | null = null; // the finger or mouse, for the sparks
   let anchor = { x: 0, y: 0 }, dwell = 0, blocked = -1, hoverIdx = -1, dimT = 0, held = false;
   const at = (e: PointerEvent | MouseEvent) => { const b = canvas.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
   const resetDwell = () => { if (dwell > 0) { dwell = 0; onDwell(0, 0, 0); } };
@@ -255,6 +315,7 @@ export async function createReelOrb(canvas: HTMLCanvasElement, { posters, onOpen
     resetDwell();
   };
   const move = (e: PointerEvent) => {
+    if (e.pointerType === "mouse" || dragging) ptr = at(e);
     if (e.pointerType === "mouse") {
       hover = at(e);
       if (Math.hypot(hover.x - anchor.x, hover.y - anchor.y) > STILL) { anchor = hover; resetDwell(); }
@@ -266,10 +327,11 @@ export async function createReelOrb(canvas: HTMLCanvasElement, { posters, onOpen
     if (travelled > 6) canvas.classList.add("dragging");
     const k = 2.6 / (Math.min(canvas.clientWidth, canvas.clientHeight) || 1);
     spin(UP, dx * k); spin(SIDE, dy * k);
+    sparkMat.uniforms.uShift.value.x += dx * k * SHIFT; sparkMat.uniforms.uShift.value.y -= dy * k * SHIFT;
     velX = dx * k * 21; velY = dy * k * 21;
   };
-  const end = () => { dragging = false; last = null; canvas.classList.remove("dragging"); };
-  const leave = () => { hover = null; blocked = -1; resetDwell(); end(); };
+  const end = () => { dragging = false; last = null; if (!hover) ptr = null; canvas.classList.remove("dragging"); };
+  const leave = () => { hover = ptr = null; blocked = -1; resetDwell(); end(); };
   // Scrolling the page can slide a card under a still pointer; that must not open it.
   const scrolled = () => { hover = null; resetDwell(); };
   const click = (e: MouseEvent) => {
@@ -340,7 +402,14 @@ export async function createReelOrb(canvas: HTMLCanvasElement, { posters, onOpen
       spin(SIDE, velY * (1 - dimT) * dt);
       const decay = Math.pow(0.0016, dt);
       velX *= decay; velY *= decay;
+      const u = sparkMat.uniforms.uShift.value; // the sparks drift with the orb's turn, and a little upwards on their own
+      u.x += (AUTO + velX) * (1 - dimT) * dt * SHIFT; u.y += (0.012 - velY * (1 - dimT) * SHIFT) * dt;
     }
+    const su = sparkMat.uniforms, to = ptr ? { x: (ptr.x / (canvas.clientWidth || 1)) * 2 - 1, y: 1 - (ptr.y / (canvas.clientHeight || 1)) * 2 } : null;
+    if (to) { if (su.uMouseOn.value < 0.05) mouseNow.set(to.x, to.y); else mouseNow.lerp(new T.Vector2(to.x, to.y), 1 - Math.pow(0.0004, dt)); }
+    su.uMouse.value.copy(mouseNow);
+    su.uMouseOn.value += ((to ? 1 : 0) - su.uMouseOn.value) * (1 - Math.pow(0.002, dt));
+    su.uTime.value += dt; su.uHot.value = dimT;
     updateHover(dt);
     renderer.render(scene, camera);
   };
@@ -365,7 +434,7 @@ export async function createReelOrb(canvas: HTMLCanvasElement, { posters, onOpen
       canvas.removeEventListener("pointerleave", leave);
       canvas.removeEventListener("click", click);
       window.removeEventListener("scroll", scrolled);
-      geometry.dispose(); material.dispose(); texture.dispose(); renderer.dispose();
+      geometry.dispose(); material.dispose(); texture.dispose(); sparkGeo.dispose(); sparkMat.dispose(); renderer.dispose();
     },
   };
 }

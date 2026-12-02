@@ -33,6 +33,7 @@ const watchCalm = (changed: () => void) => {
 export default function Reels() {
   const section = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -150,7 +151,17 @@ export default function Reels() {
         <p className="reel-asof rv">Public Instagram figures for {COUNTED.length} of these reels, {STATS_AS_OF}.</p>
       </div>
 
-      <div className="orb-stage">
+      <div
+        className="orb-stage"
+        ref={stage}
+        onPointerMove={(e) => {
+          const s = stage.current;
+          if (!s || e.pointerType !== "mouse") return;
+          const b = s.getBoundingClientRect();
+          s.style.setProperty("--mx", `${e.clientX - b.left}px`); s.style.setProperty("--my", `${e.clientY - b.top}px`); s.style.setProperty("--lit", "1");
+        }}
+        onPointerLeave={() => stage.current?.style.setProperty("--lit", "0")}
+      >
         <canvas ref={canvas} className="orb-canvas" aria-hidden="true" />
         <div ref={ring} className="orb-ring" aria-hidden="true"><span /></div>
       </div>
