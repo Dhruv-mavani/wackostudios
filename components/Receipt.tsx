@@ -47,7 +47,7 @@ export default function Receipt({ data }: { data: ReceiptData }) {
       )}
       {/* the hint's space is always reserved, so nothing on the page shifts when it appears */}
       {!flat && (ready ? (
-        <p className="rc-hint" key={torn ? "t" : "p"}>{torn ? "Drag it anywhere" : <><span aria-hidden="true">↓</span> Pull the paper down to tear it off</>}</p>
+        <p className="rc-hint" key={torn ? "t" : "p"}>{torn ? "Drag it anywhere" : <><span aria-hidden="true">↓</span> {typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches ? "Drag the paper down to tear it off" : "Pull the paper down to tear it off"}</>}</p>
       ) : (
         <p className="rc-hint" style={{ visibility: "hidden", animation: "none" }} aria-hidden="true">&nbsp;</p>
       ))}

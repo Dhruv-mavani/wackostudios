@@ -106,6 +106,8 @@ export default function ReceiptCloth({ data, day, printerRef, run, onReady, onTo
     if (!gl) { cb.current.onFallback(); return; }
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const coarse = matchMedia("(pointer: coarse)").matches;
+    // no 3D paper for people who asked for less motion, or on screens too narrow for a 330px receipt: a still receipt instead
+    if (still || innerWidth < 350) { cb.current.onFallback(); return; }
 
     /* ---------- the printed art, as a texture ---------- */
     const art = document.createElement("canvas"); art.width = W * S; art.height = H * S;
@@ -221,7 +223,7 @@ export default function ReceiptCloth({ data, day, printerRef, run, onReady, onTo
     let ptrX = 0, ptrY = 0, holding = false, startX = 0, startY = 0, lift = 0, moved = 0, lastX = 0, lastY = 0, ready = false;
     const cluster: number[] = [], offX: number[] = [], offY: number[] = [];
     const hit = (x: number, y: number) => {
-      let best = -1, bd = 26 * 26;
+      const reach = coarse ? 46 : 26; let best = -1, bd = reach * reach;
       for (let p = RP * C + C; p < N; p++) { if (!drawn[p]) continue; const dx = P[p * 3] - x, dy = P[p * 3 + 1] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p; } }
       return best;
     };
@@ -231,7 +233,7 @@ export default function ReceiptCloth({ data, day, printerRef, run, onReady, onTo
       const g = hit(e.clientX, e.clientY); if (g < 0) return;
       e.preventDefault(); e.stopPropagation();
       holding = true; ptrX = startX = lastX = e.clientX; ptrY = startY = lastY = e.clientY; moved = 0; cluster.length = offX.length = offY.length = 0;
-      for (let p = 0; p < N; p++) if (drawn[p] && !pinned[p] && Math.hypot(P[p * 3] - P[g * 3], P[p * 3 + 1] - P[g * 3 + 1]) < 15) { cluster.push(p); offX.push(P[p * 3] - e.clientX); offY.push(P[p * 3 + 1] - e.clientY); held[p] = 1; }
+      for (let p = 0; p < N; p++) if (drawn[p] && !pinned[p] && Math.hypot(P[p * 3] - P[g * 3], P[p * 3 + 1] - P[g * 3 + 1]) < (coarse ? 26 : 15)) { cluster.push(p); offX.push(P[p * 3] - e.clientX); offY.push(P[p * 3 + 1] - e.clientY); held[p] = 1; }
       if (!orderBuilt) { fromLeft = P[g * 3] < ax + W / 2; }
       setCursor("grabbing");
     };
@@ -246,14 +248,21 @@ export default function ReceiptCloth({ data, day, printerRef, run, onReady, onTo
       holding = false; for (const p of cluster) held[p] = 0; cluster.length = 0; setCursor("");
     };
     const swallow = (e: MouseEvent) => { if (moved > 4) { e.stopPropagation(); e.preventDefault(); moved = 0; } };
+    let touchGrab = false;
+    const tStart = (e: TouchEvent) => { const t = e.touches[0]; touchGrab = !!t && ready && e.touches.length === 1 && hit(t.clientX, t.clientY) >= 0; if (touchGrab && e.cancelable) e.preventDefault(); };
+    const tMove = (e: TouchEvent) => { if (touchGrab && e.cancelable) e.preventDefault(); };
+    const tEnd = () => { touchGrab = false; };
+    window.addEventListener("touchstart", tStart, { capture: true, passive: false }); window.addEventListener("touchmove", tMove, { capture: true, passive: false });
+    window.addEventListener("touchend", tEnd, true); window.addEventListener("touchcancel", tEnd, true);
     window.addEventListener("pointerdown", down, true); window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", up, true); window.addEventListener("pointercancel", up, true); window.addEventListener("click", swallow, true);
 
     /* ---------- the loop ---------- */
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(coarse ? 1.5 : 2, window.devicePixelRatio || 1);
     const resize = () => { cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); };
     resize(); window.addEventListener("resize", resize);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    let slowN = 0, slowT = 0, prevNow = performance.now(), judged = false;
     let raf = 0, stampDrawn = 0, last = performance.now(), acc = 0;
 
     const breakTo = (n: number) => {
@@ -275,6 +284,9 @@ export default function ReceiptCloth({ data, day, printerRef, run, onReady, onTo
       if (document.hidden) { last = now; return; }
       if (!started) { anchor(); place(-H - 40); Q.set(P); draw(); return; }
       const t = (now - t0) / 1000;
+      if (t > 0.5 && t < PRINT_END) { slowN++; slowT += now - prevNow; }
+      if (t >= PRINT_END && !judged) { judged = true; if (slowN > 10 && slowT / slowN > 42) { cb.current.onFallback(); return; } }
+      prevNow = now;
       anchor();
       if (t < PRINT_END + 0.3) { // printing: the paper steps out of the slot
         const u = Math.max(0, Math.min(1, (t - 0.3) / (PRINT_END - 0.3)));
@@ -356,12 +368,10 @@ export default function ReceiptCloth({ data, day, printerRef, run, onReady, onTo
     };
     raf = requestAnimationFrame(frame);
 
-    // on a phone the loose piece has to be able to take touches anywhere
-    const touch = () => { cv.style.pointerEvents = coarse && tornOff ? "auto" : "none"; cv.style.touchAction = "none"; };
-    const touchTimer = setInterval(touch, 400);
-
     return () => {
-      cancelAnimationFrame(raf); clearInterval(touchTimer); setCursor("");
+      cancelAnimationFrame(raf); setCursor("");
+      window.removeEventListener("touchstart", tStart, true); window.removeEventListener("touchmove", tMove, true);
+      window.removeEventListener("touchend", tEnd, true); window.removeEventListener("touchcancel", tEnd, true);
       window.removeEventListener("pointerdown", down, true); window.removeEventListener("pointermove", move, true);
       window.removeEventListener("pointerup", up, true); window.removeEventListener("pointercancel", up, true);
       window.removeEventListener("click", swallow, true); window.removeEventListener("resize", resize);
