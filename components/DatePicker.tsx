@@ -16,9 +16,9 @@ const ym = (iso: string) => ({ y: +iso.slice(0, 4), m: +iso.slice(5, 7) - 1 });
  * days and days too far ahead are visibly unavailable and can't be chosen. Arrow keys, Home/End and PageUp/PageDown move
  * around, Enter picks, Escape closes. `now` is the current moment in IST (null until the page has hydrated).
  */
-export default function DatePicker({ id, value, now, onChange }: { id: string; value: string | null; now: IstNow | null; onChange: (date: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [view, setView] = useState({ y: 0, m: 0 });
+export default function DatePicker({ id, value, now, onChange, inline = false }: { id: string; value: string | null; now: IstNow | null; onChange: (date: string) => void; inline?: boolean }) {
+  const [open, setOpen] = useState(inline);
+  const [viewState, setView] = useState({ y: 0, m: 0 });
   const [focus, setFocus] = useState("");
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLButtonElement>(null);
@@ -26,6 +26,8 @@ export default function DatePicker({ id, value, now, onChange }: { id: string; v
 
   const first = now ? bookableDates(now)[0] ?? now.date : "";
   const last = now ? addDays(now.date, MAX_DAYS_AHEAD) : "";
+  // Until the user pages through months, show the month of the chosen day (or the first bookable one).
+  const view = viewState.y ? viewState : now ? ym(value ?? first) : viewState;
   const clamp = (d: string) => (d < now!.date ? now!.date : d > last ? last : d);
 
   const show = (d: string) => { setFocus(d); setView(ym(d)); grabFocus.current = true; };
@@ -35,8 +37,8 @@ export default function DatePicker({ id, value, now, onChange }: { id: string; v
     setOpen(true);
     show(value && dayState(value, now) === "ok" ? value : first);
   };
-  const close = (back = true) => { setOpen(false); if (back) field.current?.focus(); };
-  const pick = (d: string) => { if (!now || dayState(d, now) !== "ok") return; onChange(d); close(); };
+  const close = (back = true) => { if (inline) return; setOpen(false); if (back) field.current?.focus(); };
+  const pick = (d: string) => { if (!now || dayState(d, now) !== "ok") return; onChange(d); if (!inline) close(); };
 
   // Move keyboard focus onto the highlighted day after a keyboard move or opening.
   useEffect(() => {
@@ -47,11 +49,11 @@ export default function DatePicker({ id, value, now, onChange }: { id: string; v
 
   // Click outside closes it.
   useEffect(() => {
-    if (!open) return;
+    if (!open || inline) return;
     const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
-  }, [open]);
+  }, [open, inline]);
 
   const onKey = (e: React.KeyboardEvent) => {
     if (!now) return;
@@ -83,14 +85,14 @@ export default function DatePicker({ id, value, now, onChange }: { id: string; v
 
   return (
     <div className="dp" ref={root}>
-      <button type="button" id={id} ref={field} className="dp-field" onClick={toggle} aria-haspopup="dialog" aria-expanded={open} aria-controls={`${id}-pop`} disabled={!now}>
+      {!inline && <button type="button" id={id} ref={field} className="dp-field" onClick={toggle} aria-haspopup="dialog" aria-expanded={open} aria-controls={`${id}-pop`} disabled={!now}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
         <span className={value ? "" : "ph"}>{value ? shortDate(value) : "Select a date"}</span>
         <svg className="dp-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-      </button>
+      </button>}
 
       {open && now && (
-        <div className="dp-pop" id={`${id}-pop`} role="dialog" aria-label="Choose a date" onKeyDown={onKey}>
+        <div className={`dp-pop${inline ? " dp-inline" : ""}`} id={`${id}-pop`} role="dialog" aria-label="Choose a date" onKeyDown={onKey}>
           <div className="dp-head">
             <button type="button" className="dp-nav" onClick={() => go(-1)} disabled={!canPrev} aria-label="Previous month">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>

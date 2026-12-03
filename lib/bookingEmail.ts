@@ -1,4 +1,4 @@
-import { EMAIL, INSTAGRAM_URL, PHONE } from "./data";
+import { EMAIL, INSTAGRAM_URL, PHONE, TIMES } from "./data";
 import { SITE, SITE_URL } from "./seo";
 import { LOGO_CID, LOGO_PNG_BASE64 } from "./emailLogo";
 
@@ -174,6 +174,34 @@ ${footer}`,
 
 /* ---------- 2. Optional confirmation to the visitor (needs a verified sending domain) ---------- */
 
+/** The same reference the website receipt shows, e.g. WS-261205-01. */
+export const bookingRef = (b: Pick<Booking, "date" | "time">) => `WS-${b.date.slice(2).replace(/-/g, "")}-${String(Math.max(0, TIMES.indexOf(b.time)) + 1).padStart(2, "0")}`;
+
+const MONO = "'SFMono-Regular',Menlo,Consolas,'Courier New',monospace";
+const dayText = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(",", "");
+
+/** The booking receipt, as a paper slip in a table: the same one the thank-you page prints. */
+const receiptHtml = (b: Booking) => {
+  const line = (k: string, v: string, bold = false) =>
+    `<tr><td style="padding:5px 0;font-family:${MONO};font-size:13px;color:${C.navy}">${k}</td><td align="right" style="padding:5px 0 5px 12px;font-family:${MONO};font-size:13px;font-weight:700;color:${C.navy}${bold ? ";font-size:16px" : ""}">${v}</td></tr>`;
+  const rule = `<tr><td colspan="2" style="padding:8px 0"><div style="border-top:1px dashed #AAB3C5;height:0;line-height:0;font-size:0">&nbsp;</div></td></tr>`;
+  return `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:340px;background:${C.white};border:1px solid #E3E0DA;border-radius:6px"><tr><td style="padding:22px 22px 18px">
+  <p style="margin:0;text-align:center;font-family:${FONT};font-weight:800;font-size:16px;letter-spacing:.14em;color:${C.navy}">WACKO STUDIOS</p>
+  <p style="margin:4px 0 0;text-align:center;font-family:${MONO};font-size:11px;letter-spacing:.08em;color:${C.ink2}">BOOKING RECEIPT · ${esc(bookingRef(b))}</p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:6px">
+    ${rule}
+    ${line("Intro call", "Free")}
+    ${line("Day", esc(dayText(b.date)))}
+    ${line("Time", `${esc(b.time)} IST`)}
+    ${line("For", esc(b.name))}
+    ${line("Topic", esc(b.topic === "Not sure yet" ? "Open discussion" : b.topic))}
+    ${rule}
+    ${line("Total", "&#8377;0", true)}
+  </table>
+  <p style="margin:14px 0 0;text-align:center"><span style="display:inline-block;border:2px solid #1A8F4A;border-radius:8px;padding:4px 12px;font-family:${MONO};font-weight:800;font-size:13px;letter-spacing:.12em;color:#1A8F4A">&#10003; RECEIVED</span></p>
+</td></tr></table>`;
+};
+
 export function renderVisitorEmail(b: Booking) {
   const cal = calendarUrl(b, "Intro call with Wacko Studios");
   const html = shell(
@@ -183,12 +211,9 @@ ${hero("Request received", b.label, "30 minute intro call · India time (IST)")}
 <tr><td style="padding:30px 32px 8px">
   <p style="margin:0 0 12px;font-family:${FONT};font-weight:800;font-size:22px;letter-spacing:-.01em;color:${C.navy}">Thanks, ${esc(b.name)}. You're on our radar.</p>
   <p style="margin:0 0 14px;font-family:${FONT_BODY};font-size:16px;line-height:1.65;color:${C.navy}">We have your request and will reply to confirm the slot, usually within one working day. Until then, nothing is locked in on either side.</p>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-    ${row("Slot", esc(b.label))}
-    ${row("Topic", esc(b.topic))}
-  </table>
 </td></tr>
-<tr><td style="padding:18px 32px 34px">
+<tr><td style="padding:6px 32px 8px">${receiptHtml(b)}</td></tr>
+<tr><td style="padding:22px 32px 34px">
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
     ${cal ? button(cal, "Add to calendar", "dark") : ""}
     ${button(`https://wa.me/${SITE.phoneE164.replace(/\D/g, "")}`, "Message us on WhatsApp", "ghost")}
@@ -199,10 +224,18 @@ ${footer}`,
   );
   const text = [
     `Thanks, ${b.name}. We have your request for ${b.label} (IST) and will reply to confirm the slot.`,
+    "",
+    `BOOKING RECEIPT ${bookingRef(b)}`,
+    `Intro call, 30 min: Free`,
+    `Day: ${dayText(b.date)}`,
+    `Time: ${b.time} IST`,
+    `For: ${b.name}`,
     `Topic: ${b.topic}`,
+    `Total: Rs 0`,
+    "",
     cal ? `Add to calendar: ${cal}` : "",
     "",
     `Wacko Studios · ${EMAIL} · ${PHONE}`,
   ].filter(Boolean).join("\n");
-  return { subject: `We got your request: ${b.label}`, html, text };
+  return { subject: `Your booking receipt ${bookingRef(b)}: ${b.label}`, html, text };
 }
