@@ -29,7 +29,7 @@ export default function Clients() {
     <section className="clients" id="clients" aria-label="Brands we have worked with">
       <div className="in">
         <p className="eyebrow">Brands &amp; companies</p>
-        <Split parts={["Brands that took the leap."]} />
+        <Split parts={["Brands we have worked with."]} />
         <p className="lead rv" style={{ color: "var(--ink-dim)" }}>A few of the brands and companies we have had the pleasure of working with.</p>
         <ul className="sr-only">{CLIENTS.map((c) => <li key={c.name}>{c.name}</li>)}</ul>
       </div>

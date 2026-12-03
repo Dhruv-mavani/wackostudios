@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
 import { goTo } from "@/lib/scroll";
 import { SHOW_WORK_SECTION } from "@/lib/data";
@@ -30,18 +31,28 @@ export function Cursor() {
   return (<><div className="cur" id="cur" /><div className="cur-ring" id="curRing" /></>);
 }
 
-export function Nav() {
+/** The pill navbar. On the home page its links scroll within the page; on /templates they lead back to the matching part of the home page. */
+export function Nav({ page = "home" }: { page?: "home" | "templates" }) {
+  const home = page === "home";
   const go = (sel: string) => (e: React.MouseEvent) => { e.preventDefault(); goTo(sel); };
+  const jump = (hash: string, label: string) => home
+    ? <a href={hash} onClick={go(hash)}>{label}</a>
+    : <Link href={`/${hash}`}>{label}</Link>;
   return (
     <nav className="nav" aria-label="Main">
-      <button className="mark" onClick={go("#intro")} aria-label="Wacko Studios, back to top" />
+      {home
+        ? <button className="mark" onClick={go("#intro")} aria-label="Wacko Studios, back to top" />
+        : <Link className="mark" href="/" aria-label="Wacko Studios, home page" />}
       <ul>
-        <li><a href="#services" onClick={go("#services")}>Services</a></li>
-        {SHOW_WORK_SECTION && <li><a href="#work" onClick={go("#work")}>Work</a></li>}
-        <li><a href="#clients" onClick={go("#clients")}>Clients</a></li>
-        <li><a href="#contact" onClick={go("#contact")}>Contact</a></li>
+        <li>{jump("#services", "Services")}</li>
+        <li>{home ? <Link href="/templates">Templates</Link> : <a href="/templates" aria-current="page">Templates</a>}</li>
+        {SHOW_WORK_SECTION && <li>{jump("#work", "Work")}</li>}
+        <li>{jump("#clients", "Clients")}</li>
+        <li>{jump("#contact", "Contact")}</li>
       </ul>
-      <a className="btn sm" href="#book" onClick={go("#book")}>Book a call</a>
+      {home
+        ? <a className="btn sm" href="#book" onClick={go("#book")}>Book a call</a>
+        : <Link className="btn sm" href="/#book">Book a call</Link>}
     </nav>
   );
 }

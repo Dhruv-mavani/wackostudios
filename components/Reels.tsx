@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { REELS, STATS_AS_OF } from "@/lib/reels";
+import { REELS } from "@/lib/reels";
+import CountUp from "./CountUp";
+import { CLIENTS } from "@/lib/data";
 import Split from "./Split";
 
 const poster = (i: number) => `/reels/${REELS[i].file}.jpg`;
@@ -15,11 +17,17 @@ const ICONS = {
 };
 // Totals across the reels that have public figures. Rounded down, so the page never claims more than the sum.
 const COUNTED = REELS.filter((r) => r.views);
-const floorShort = (n: number) => { const unit = n >= 1e6 ? 1e6 : n >= 1e3 ? 1e3 : 1; return `${short(Math.floor(n / unit) * unit)}+`; };
+const floorShort = (n: number) => { const unit = n >= 1e6 ? 1e6 : n >= 1e3 ? 1e3 : 1; return { to: Math.floor(n / unit), suffix: `${unit === 1e6 ? "M" : unit === 1e3 ? "K" : ""}+` }; };
 // Three rows, dealt out in turn so each row has a mix of viral, brand and our own reels.
 // Reels kept out of the rows and the player (text-only quote reels). They stay in REELS on purpose, so the totals above still count them.
 const HIDDEN = new Set(["fh-CqTBzSbg4CS", "fh-Cp8BVJ-BRo0", "fh-CpIRNrdBG2E", "fh-CpvAPtFJ0UD", "fh-CqLTl7zBzNs", "fh-Cq3EqyAh3a5", "fh-Cpc7WYgBjFq", "fh-CpnVQG9Bsc1", "fh-CsbfeuIAtMt"]);
-const SHOWN = REELS.map((_, i) => i).filter((i) => !HIDDEN.has(REELS[i].file));
+// Show a reel only if it has 10M+ views, or it has under 1M or no figure at all (client-brand reels and our own cards, always kept).
+const SHOWN = REELS.map((_, i) => i).filter((i) => { const v = REELS[i].views; return !HIDDEN.has(REELS[i].file) && (!v || v < 1e6 || v >= 1e7); });
+// Brand logos come from the client list (same names); our own cards use the Wacko Studios logo.
+const LOGOS = new Map<string, { logo: string; w: number; h: number }>([...CLIENTS.map((c) => [c.name, c] as const), ["Wacko Studios", { logo: "/wacko-studios-lockup.webp", w: 700, h: 569 }] as const]);
+const SHOWN_SET = new Set(SHOWN);
+// Each row is repeated this many times so a wide screen is always filled, however few reels a row has.
+const COPIES = 4;
 const ROWS = [0, 1, 2].map((r) => SHOWN.filter((_, k) => k % 3 === r));
 const TOTALS = STATS.map((k) => ({ k, v: floorShort(COUNTED.reduce((sum, r) => sum + (r[k] ?? 0), 0)) }));
 
@@ -42,7 +50,7 @@ export default function Reels() {
     const d = dialog.current, v = video.current;
     if (!d || !v) return;
     let n = (i + REELS.length) % REELS.length;
-    while (HIDDEN.has(REELS[n].file)) n = (n + dir + REELS.length) % REELS.length; // prev and next skip the hidden ones
+    while (!SHOWN_SET.has(n)) n = (n + dir + REELS.length) % REELS.length; // prev and next skip the hidden ones
     if (!d.open) {
       d.showModal();
       d.ownerDocument.documentElement.style.overflow = "hidden";
@@ -97,7 +105,7 @@ export default function Reels() {
       if (o.half > 1) { o.x = ((o.x % o.half) + o.half) % o.half - o.half; } // keep it between -half and 0 so the loop never shows a seam
       o.track.style.transform = `translate3d(${o.x.toFixed(1)}px,0,0)`;
     };
-    const measure = () => R.forEach((o) => { o.half = o.track.scrollWidth / 2; if (o.x === 0) o.x = -o.half / 2; place(o); });
+    const measure = () => R.forEach((o) => { o.half = o.track.scrollWidth / COPIES; if (o.x === 0) o.x = -o.half / 2; place(o); });
     const tick = (t: number) => {
       raf = 0;
       const dt = Math.min(48, t - prev); prev = t;
@@ -139,16 +147,15 @@ export default function Reels() {
         <p className="eyebrow">Reels we made</p>
         <Split parts={["Thumbs ", { em: "stopped." }]} />
         <dl className="reel-totals rv">
-          {TOTALS.map((t) => <div key={t.k}><dt>{t.k}</dt><dd>{t.v}</dd></div>)}
+          {TOTALS.map((t) => <div key={t.k}><dt>{t.k}</dt><dd><CountUp to={t.v.to} suffix={t.v.suffix} /></dd></div>)}
         </dl>
-        <p className="reel-asof rv">Public Instagram figures for {COUNTED.length} of these reels, {STATS_AS_OF}.</p>
       </div>
 
       <div className="rl-rows" ref={rows}>
         {ROWS.map((row, r) => (
           <div className="rl-row" key={r}>
             <div className="rl-track">
-              {[0, 1].map((copy) => row.map((i) => {
+              {Array.from({ length: COPIES }, (_, copy) => row.map((i) => {
                 const rr = REELS[i];
                 return (
                   <button
@@ -156,17 +163,25 @@ export default function Reels() {
                     className="rl-card"
                     key={`${copy}-${rr.file}`}
                     onClick={() => show(i)}
-                    aria-hidden={copy === 1 || undefined}
-                    tabIndex={copy === 1 ? -1 : 0}
+                    aria-hidden={copy > 0 || undefined}
+                    tabIndex={copy > 0 ? -1 : 0}
                     aria-label={`Play reel ${i + 1} of ${REELS.length}${rr.brand ? `, ${rr.brand}` : ""}${rr.views ? `, ${short(rr.views)} views` : ""}`}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={poster(i)} alt="" loading="lazy" decoding="async" draggable={false} />
-                    <span className="rl-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" /></svg></span>
+                    <span className="rl-shot">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={poster(i)} alt="" loading="lazy" decoding="async" draggable={false} />
+                      <span className="rl-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" /></svg></span>
+                    </span>
                     {(rr.brand || rr.views) && (
-                      <span className="rl-meta">
-                        {rr.brand && <b>{rr.brand}</b>}
-                        {rr.views && <span>{short(rr.views)} views</span>}
+                      <span className="rl-cap">
+                        {rr.brand && LOGOS.get(rr.brand) && (
+                          <span className={`rl-logo${rr.brand === "Wacko Studios" ? " tall" : ""}`} aria-hidden="true">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={LOGOS.get(rr.brand)!.logo} alt="" width={LOGOS.get(rr.brand)!.w} height={LOGOS.get(rr.brand)!.h} loading="lazy" draggable={false} />
+                          </span>
+                        )}
+                        {rr.brand && !LOGOS.get(rr.brand) && <b className="rl-name">{rr.brand}</b>}
+                        {rr.views && <span className="rl-views"><b>{short(rr.views)}</b><small>views</small></span>}
                       </span>
                     )}
                   </button>
