@@ -30,7 +30,7 @@ export default function LiveSite({ site, load = true, wide = false, preview = fa
     return () => { ro.disconnect(); io.disconnect(); };
   }, []);
 
-  const phone = !preview && w > 0 && w < 560; // on a narrow window the site loads at phone size, in a taller (4:5) window
+  const phone = !touch && !preview && w > 0 && w < 560; // on a narrow window the site loads at phone size, in a taller (4:5) window
   const vw = phone ? 480 : 1280;
   const vh = phone ? vw * 1.25 : (vw * (wide ? 9 : 10)) / 16; // computers: 16:10, or 16:9 when wide (the /templates page)
   // phones never load the live sites: three heavy sites (one with a 3D scene) inside the page can use up the browser's memory, and
@@ -60,7 +60,7 @@ export default function LiveSite({ site, load = true, wide = false, preview = fa
         )}
         {touch && seen && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="ls-shot" src={`/templates/${slug}${phone ? "-m" : ""}.webp`} alt="" loading="lazy" decoding="async" />
+          <img className="ls-shot" src={`/templates/${slug}.webp`} alt="" loading="lazy" decoding="async" />
         )}
         {!ready && !touch && <span className="ls-skel" aria-hidden="true">{site.name}</span>}
         {touch && !preview && (

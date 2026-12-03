@@ -974,7 +974,7 @@ html.film-on .cb,html.film-on .nav{visibility:hidden}
 /* the line above each sample: tells people it is a live, working website they can use */
 .tpl-hint{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 auto;max-width:900px;font-size:15.5px;line-height:1.5;color:var(--dim)}
 .tpl-hint>span:last-child{text-align:left}
-@media (max-width:640px){.tpl-hint{flex-direction:column;gap:10px;text-align:center}.tpl-hint>span:last-child{text-align:center}}
+@media (max-width:640px){.tpl-hint{gap:10px;font-size:12.5px;line-height:1.4;align-items:center}.tpl-hint .tpl-live{font-size:9px;letter-spacing:.1em;padding:5px 9px;gap:6px}.tpl-hint .tpl-live i{width:6px;height:6px}}
 .tpl-hint b{color:var(--white)}
 .tpl-live{display:inline-flex;align-items:center;gap:8px;flex:none;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--on-orange);background:var(--orange);border-radius:99px;padding:6px 13px}
 .tpl-live i{width:8px;height:8px;border-radius:50%;background:var(--on-orange);animation:tpl-pulse-dark 1.8s ease-out infinite}
