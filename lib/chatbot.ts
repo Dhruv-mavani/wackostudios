@@ -1,6 +1,6 @@
 /**
  * Chatbot settings that the page needs (safe for the browser). The server-side prompt lives in lib/chatServer.ts.
- * The character is Wacky, file name Waz (components/Waz.tsx, designer's notes in public/waz-character.zip > WAZ.md).
+ * The character is Wacky, file name Waz (components/Waz.tsx).
  */
 export const SHOW_CHATBOT = true; // false = no chat button on the website and /api/chat answers 404
 
