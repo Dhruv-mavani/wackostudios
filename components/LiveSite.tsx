@@ -33,7 +33,10 @@ export default function LiveSite({ site, load = true, wide = false, preview = fa
   const phone = !preview && w > 0 && w < 560; // on a narrow window the site loads at phone size, in a taller (4:5) window
   const vw = phone ? 480 : 1280;
   const vh = phone ? vw * 1.25 : (vw * (wide ? 9 : 10)) / 16; // computers: 16:10, or 16:9 when wide (the /templates page)
-  const mount = load && seen && w > 0;
+  // phones never load the live sites: three heavy sites (one with a 3D scene) inside the page can use up the browser's memory, and
+  // Chrome then reloads the whole page while you scroll. They get a picture of the site instead (public/templates), and the button opens the real one.
+  const slug = host.split(".")[0];
+  const mount = load && seen && w > 0 && !touch;
 
   return (
     <div className={`ls${preview ? " ls-thumb" : ""}`} aria-hidden={preview || undefined}>
@@ -55,7 +58,11 @@ export default function LiveSite({ site, load = true, wide = false, preview = fa
             style={{ width: vw, height: vh, transform: `scale(${w / vw})`, pointerEvents: preview ? "none" : "auto" }}
           />
         )}
-        {!ready && <span className="ls-skel" aria-hidden="true">{site.name}</span>}
+        {touch && seen && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="ls-shot" src={`/templates/${slug}${phone ? "-m" : ""}.webp`} alt="" loading="lazy" decoding="async" />
+        )}
+        {!ready && !touch && <span className="ls-skel" aria-hidden="true">{site.name}</span>}
         {touch && !preview && (
           <a className="ls-cover" href={site.url} target="_blank" rel="noopener" aria-label={`Open the ${site.name} website in a new tab`}><span>Open site ↗</span></a>
         )}
