@@ -21,6 +21,17 @@ export default function ScrollEngine() {
     const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (RM) root.classList.add("rm");
 
+    // The page's tall sections are sized in viewport-height units. On a phone, opening the keyboard shrinks those units, the sections above
+    // the form shrink by thousands of pixels, and (iOS has no scroll anchoring) the page lands far below where you were. So the units are
+    // measured once, and only measured again when the width changes (turning the phone), never when only the height changes.
+    let lockW = 0;
+    const lockUnits = () => {
+      if (innerWidth === lockW) return;
+      lockW = innerWidth;
+      const one = (u: string) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;visibility:hidden;pointer-events:none;height:100${u}`; document.body.appendChild(d); const h = d.offsetHeight; d.remove(); return h / 100; };
+      root.style.setProperty("--vh", one("vh") + "px"); root.style.setProperty("--svh", one("svh") + "px");
+    };
+    lockUnits(); addEventListener("resize", lockUnits);
     let vw = innerWidth, vh = innerHeight, lastY = scrollY, vel = 0, raf = 0;
 
     const intro = $("#intro"), stage = $("#stage"), logoWrap = $("#logoWrap"), logoArea = $("#logoArea"), apex = $("#apex"), flood = $("#flood");
@@ -171,7 +182,7 @@ export default function ScrollEngine() {
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf); io.disconnect(); ro.disconnect();
-      removeEventListener("resize", measure); removeEventListener("load", measure);
+      removeEventListener("resize", measure); removeEventListener("resize", lockUnits); removeEventListener("load", measure);
       dragOff.forEach((f) => f());
       root.classList.remove("rm");
     };
