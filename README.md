@@ -33,6 +33,32 @@
 | **Thank-you receipt** (`/thank-you`) | A WebGL cloth-simulated paper receipt that prints out of a slot. You can pull it, tear it along the perforation and drag the piece around. Falls back to a flat receipt on weak devices or with reduced motion. |
 | **SEO** | Metadata, Open Graph images, JSON-LD, sitemap, robots, `llms.txt` for AI crawlers. |
 
+## Set up with an AI assistant
+
+Use Claude Code, Cursor, Codex or any coding AI that can run terminal commands. Open an empty folder in it and paste the prompt below. It will clone, install, configure and start the site for you.
+
+````text
+Set up the Wacko Studios website on this machine and get it running. Work step by step and tell me what you are doing.
+
+1. Check that Node.js 20 or newer and git are installed. If not, tell me how to install them and stop.
+2. Clone https://github.com/wackostudiosindia/wacko_editor.git into a folder called wacko_editor, then cd into it.
+3. Read README.md and AGENTS.md first. This Next.js version has breaking changes, so read the relevant guide in node_modules/next/dist/docs/ before changing any framework-level code.
+4. Run `npm install`.
+5. Copy .env.example to .env.local. Do not invent any keys. Ask me for these one by one, and tell me each one is optional and I can skip it:
+   - NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY (booking form backup, free at web3forms.com)
+   - RESEND_API_KEY and BOOKING_TO_EMAIL (branded booking emails)
+   - GEMINI_API_KEY (chatbot, free at aistudio.google.com/apikey)
+   Put whatever I give you in .env.local only. Never commit .env.local and never print my keys back to me.
+6. If my shell has NODE_ENV=development exported, run builds as `NODE_ENV=production npm run build`.
+7. Run `npm run build` to confirm it compiles, and fix any setup problem you find (not the site's design or content).
+8. Start `npm run dev` and open http://localhost:3000. Check that the home page, /templates and /thank-you load without errors in the console.
+9. Finish by telling me: the local URL, which keys are set and which are missing, and what each missing key switches off.
+
+Do not change any site code, design or copy unless I ask. Do not push anything to GitHub.
+````
+
+When the AI finishes it will tell you which keys are still missing. The site works without them, only the booking emails and the chatbot need them.
+
 ## Getting started
 
 Needs Node.js 20 or newer.
